@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
 <title>Jadwal Roster</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
@@ -40,6 +41,28 @@
   select.off{border-color:#34d399;color:#6ee7b7}
   .mfoot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#94a3b8}
   .bdone{background:#10b981;color:#064e3b;font-weight:700;border:none;padding:10px 24px;border-radius:12px;cursor:pointer;font-size:14px}
+  .mfoot-actions{display:flex;gap:8px;align-items:center}
+  .bmanage,.bedit,.bdelete,.bsecondary{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;padding:9px 12px;border-radius:10px;cursor:pointer;font-weight:700}
+  .bedit,.bdelete{padding:6px 10px;font-size:12px}
+  .bdelete{border-color:rgba(248,113,113,.45);color:#fca5a5}
+  .bdelete:disabled{opacity:.4;cursor:not-allowed}
+  .roster-list{display:grid;gap:10px}
+  .roster-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:12px}
+  .roster-info{min-width:0}
+  .roster-name{font-weight:700}
+  .roster-detail,.roster-used,.form-hint{font-size:12px;color:#94a3b8;margin-top:4px}
+  .roster-used{color:#fbbf24}
+  .roster-actions{display:flex;gap:6px;flex-shrink:0}
+  .roster-form{margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.12)}
+  .form-title{margin-bottom:12px}
+  .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .form-field{display:grid;gap:6px;font-size:13px;font-weight:700}
+  .form-field input:not([type="checkbox"]){width:100%;padding:9px 10px;background:#0f172a;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;font:inherit}
+  .day-options{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+  .day-option{display:flex;align-items:center;gap:5px;padding:6px 9px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;font-size:12px}
+  .day-option input{accent-color:#818cf8}
+  .form-message{min-height:18px;margin-top:8px;color:#fca5a5;font-size:12px}
+  .form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
   @media(max-width:650px){.chead,.cell.empty{display:none}.cgrid{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
@@ -67,24 +90,85 @@
       <div class="cgrid" id="gridKal"></div>
       <div class="mfoot">
         <span>Otomatis tersimpan</span>
-        <button class="bdone" id="selesaiSet">Selesai</button>
+        <div class="mfoot-actions">
+          <button class="bmanage" id="kelolaRoster">Kelola roster</button>
+          <button class="bdone" id="selesaiSet">Selesai</button>
+        </div>
       </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modalRoster" role="dialog" aria-modal="true" aria-labelledby="judulRoster">
+    <div class="mbox">
+      <div class="mhead">
+        <h3 id="judulRoster">Kelola jenis roster</h3>
+        <button class="bcls" id="tutupRoster" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="roster-list" id="rosterList"></div>
+      <p class="form-message" id="rosterNotice" aria-live="polite"></p>
+      <button class="bmanage" id="tambahRoster" type="button">+ Tambah roster</button>
+      <form class="roster-form" id="rosterForm" hidden>
+        <h4 class="form-title" id="formTitle">Roster baru</h4>
+        <div class="form-grid">
+          <label class="form-field" for="namaRoster">Nama roster
+            <input id="namaRoster" name="name" maxlength="40" required>
+          </label>
+          <label class="form-field" for="jamMulai">Jam mulai
+            <input id="jamMulai" name="start" type="time">
+          </label>
+          <label class="form-field" for="jamSelesai">Jam selesai
+            <input id="jamSelesai" name="end" type="time">
+          </label>
+          <div class="form-field day-options" id="hariRoster" role="group" aria-label="Hari aktif">
+            <label class="day-option"><input type="checkbox" value="1"> Sen</label>
+            <label class="day-option"><input type="checkbox" value="2"> Sel</label>
+            <label class="day-option"><input type="checkbox" value="3"> Rab</label>
+            <label class="day-option"><input type="checkbox" value="4"> Kam</label>
+            <label class="day-option"><input type="checkbox" value="5"> Jum</label>
+            <label class="day-option"><input type="checkbox" value="6"> Sab</label>
+            <label class="day-option"><input type="checkbox" value="0"> Min</label>
+          </div>
+        </div>
+        <p class="form-hint">Pilih hari roster tersedia. Jam boleh dikosongkan untuk roster seperti libur/off.</p>
+        <p class="form-message" id="formMessage" aria-live="polite"></p>
+        <div class="form-actions">
+          <button class="bsecondary" id="batalEditRoster" type="button">Batal</button>
+          <button class="bdone" type="submit">Simpan roster</button>
+        </div>
+      </form>
     </div>
   </div>
 
 <script>
   const KEY = 'roster_kal_v3';
+  const ROSTER_KEY = 'roster_types_v1';
   let data = {};
   try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e) {}
 
-  const teksMap = {
-    OC: "MASUK PAGI JAM 7 SAMPAI 7 MALAM",
-    S1: "BESOK MASUK SHIFT 1 JAM 7 PAGI SAMPAI 3 SORE",
-    S2: "BESOK MASUK SHIFT 2 JAM 3 SORE SAMPAI 11 MALAM",
-    S3: "BESOK MASUK SHIFT 3 JAM 11 MALAM SAMPAI 7 PAGI",
-    PKT: "BESOK MASUK PIKET JAM 7 PAGI SAMPAI 7 MALAM",
-    OFF: "BESOK LIBUR / OFF"
-  };
+  const defaultRosters = [
+    {id: 'OC', name: 'Masuk Pagi', days: [1,2,3,4,5], start: '07:00', end: '19:00'},
+    {id: 'S1', name: 'Masuk Shift 1', days: [1,2,3,4,5], start: '07:00', end: '15:00'},
+    {id: 'S2', name: 'Masuk Shift 2', days: [1,2,3,4,5], start: '15:00', end: '23:00'},
+    {id: 'S3', name: 'Masuk Shift 3', days: [1,2,3,4,5], start: '23:00', end: '07:00'},
+    {id: 'PKT', name: 'Masuk Piket', days: [0,6], start: '07:00', end: '19:00'},
+    {id: 'OFF', name: 'Libur / Off', days: [0,1,2,3,4,5,6], start: '', end: ''}
+  ];
+
+  function isValidRoster(roster) {
+    return roster && typeof roster.id === 'string' && typeof roster.name === 'string' &&
+      Array.isArray(roster.days) && roster.days.every(day => Number.isInteger(day) && day >= 0 && day <= 6) &&
+      typeof roster.start === 'string' && typeof roster.end === 'string';
+  }
+
+  let rosters = defaultRosters;
+  try {
+    const savedRosters = JSON.parse(localStorage.getItem(ROSTER_KEY));
+    if (Array.isArray(savedRosters) && savedRosters.length && savedRosters.every(isValidRoster)) {
+      rosters = savedRosters;
+    }
+  } catch(e) {}
+
+  let editingRosterId = null;
 
   const blnNama = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
   const hariNama = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
@@ -101,8 +185,20 @@
   function updateDepan() {
     const k = fmtKey(besok.getFullYear(), besok.getMonth(), besok.getDate());
     document.getElementById('lblBesok').textContent = `JADWAL BESOK (${hariNama[besok.getDay()]}, ${besok.getDate()} ${blnNama[besok.getMonth()]} ${besok.getFullYear()})`;
-    const r = data[k];
-    document.getElementById('txtUtama').textContent = (r && teksMap[r]) ? teksMap[r] : "JADWAL BESOK BELUM DIATUR (KLIK ⚙️)";
+    const roster = rosters.find(item => item.id === data[k]);
+    const teks = roster
+      ? `BESOK ${roster.name}${roster.start && roster.end ? ` JAM ${roster.start} SAMPAI ${roster.end}` : ''}`
+      : "JADWAL BESOK BELUM DIATUR (KLIK ⚙️)";
+    document.getElementById('txtUtama').textContent = teks.toLocaleUpperCase('id-ID');
+  }
+
+  function formatJam(roster) {
+    return roster.start && roster.end ? `${roster.start}–${roster.end}` : '';
+  }
+
+  function setSelectStyle(select, value) {
+    const classById = {OC: 'oc', S1: 's1', S2: 's2', S3: 's3', PKT: 'pkt', OFF: 'off'};
+    select.className = classById[value] || '';
   }
 
   function renderKal() {
@@ -133,19 +229,21 @@
       cell.innerHTML = `<div class="cdate"><span>${d}</span>${isBsk ? '<span class="bb">Besok</span>' : ''}</div>`;
 
       const sel = document.createElement('select');
-      sel.className = val.toLowerCase();
-
-      if (isWeekend) {
-        sel.innerHTML = `<option value="">-- Pilih --</option><option value="PKT">Piket (07-19)</option><option value="OFF">Libur / Off</option>`;
-      } else {
-        sel.innerHTML = `<option value="">-- Pilih --</option><option value="OC">OC (07-19)</option><option value="S1">Shift 1 (07-15)</option><option value="S2">Shift 2 (15-23)</option><option value="S3">Shift 3 (23-07)</option><option value="OFF">Libur / Off</option>`;
-      }
+      const available = rosters.filter(roster => roster.days.includes(dayOfWeek));
+      const assigned = rosters.find(roster => roster.id === val);
+      if (assigned && !available.some(roster => roster.id === assigned.id)) available.push(assigned);
+      sel.add(new Option('-- Pilih --', ''));
+      available.forEach(roster => {
+        const hours = formatJam(roster);
+        sel.add(new Option(hours ? `${roster.name} (${hours})` : roster.name, roster.id));
+      });
       sel.value = val;
+      setSelectStyle(sel, val);
 
       sel.onchange = function() {
         if (sel.value) data[k] = sel.value;
         else delete data[k];
-        sel.className = sel.value.toLowerCase();
+        setSelectStyle(sel, sel.value);
         try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(e) {}
         updateDepan();
       };
@@ -153,6 +251,84 @@
       cell.appendChild(sel);
       grid.appendChild(cell);
     }
+  }
+
+  function saveRosterConfig(nextRosters) {
+    try {
+      localStorage.setItem(ROSTER_KEY, JSON.stringify(nextRosters));
+      return true;
+    } catch(e) {
+      document.getElementById('rosterNotice').textContent = 'Roster tidak bisa disimpan di browser ini.';
+      return false;
+    }
+  }
+
+  function renderRosterList() {
+    const list = document.getElementById('rosterList');
+    list.replaceChildren();
+    const hariPendek = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+
+    rosters.forEach(roster => {
+      const item = document.createElement('div');
+      item.className = 'roster-item';
+      const info = document.createElement('div');
+      info.className = 'roster-info';
+      const name = document.createElement('div');
+      name.className = 'roster-name';
+      name.textContent = roster.name;
+      const detail = document.createElement('div');
+      detail.className = 'roster-detail';
+      const days = roster.days.map(day => hariPendek[day]).join(', ') || 'Tidak ada hari';
+      detail.textContent = `${days}${formatJam(roster) ? ` · ${formatJam(roster)}` : ' · Jam belum diatur'}`;
+      info.append(name, detail);
+
+      const actions = document.createElement('div');
+      actions.className = 'roster-actions';
+      const edit = document.createElement('button');
+      edit.className = 'bedit';
+      edit.type = 'button';
+      edit.textContent = 'Edit';
+      edit.dataset.action = 'edit';
+      edit.dataset.id = roster.id;
+      const used = Object.values(data).includes(roster.id);
+      const remove = document.createElement('button');
+      remove.className = 'bdelete';
+      remove.type = 'button';
+      remove.textContent = 'Hapus';
+      remove.dataset.action = 'delete';
+      remove.dataset.id = roster.id;
+      remove.disabled = used;
+      remove.title = used ? 'Hapus jadwal yang memakai roster ini terlebih dahulu' : 'Hapus roster';
+      actions.append(edit, remove);
+      if (used) {
+        const usedText = document.createElement('div');
+        usedText.className = 'roster-used';
+        usedText.textContent = 'Masih dipakai di kalender';
+        info.appendChild(usedText);
+      }
+      item.append(info, actions);
+      list.appendChild(item);
+    });
+  }
+
+  function bukaFormRoster(roster) {
+    const form = document.getElementById('rosterForm');
+    const days = document.querySelectorAll('#hariRoster input');
+    editingRosterId = roster ? roster.id : null;
+    document.getElementById('formTitle').textContent = roster ? 'Edit roster' : 'Roster baru';
+    document.getElementById('namaRoster').value = roster ? roster.name : '';
+    document.getElementById('jamMulai').value = roster ? roster.start : '';
+    document.getElementById('jamSelesai').value = roster ? roster.end : '';
+    days.forEach(input => { input.checked = !!roster && roster.days.includes(Number(input.value)); });
+    document.getElementById('formMessage').textContent = '';
+    form.hidden = false;
+    document.getElementById('namaRoster').focus();
+  }
+
+  function tutupKelolaRoster() {
+    document.getElementById('modalRoster').classList.remove('open');
+    document.getElementById('rosterForm').hidden = true;
+    editingRosterId = null;
   }
 
   document.getElementById('tombolSetting').onclick = function() {
@@ -170,6 +346,83 @@
   };
   document.getElementById('nextBln').onclick = function() {
     blnView++; if (blnView > 11) { blnView = 0; thnView++; } renderKal();
+  };
+  document.getElementById('kelolaRoster').onclick = function() {
+    document.getElementById('rosterNotice').textContent = '';
+    document.getElementById('modalRoster').classList.add('open');
+    document.getElementById('rosterForm').hidden = true;
+    renderRosterList();
+  };
+  document.getElementById('tutupRoster').onclick = tutupKelolaRoster;
+  document.getElementById('tambahRoster').onclick = function() {
+    bukaFormRoster(null);
+  };
+  document.getElementById('batalEditRoster').onclick = function() {
+    document.getElementById('rosterForm').hidden = true;
+    editingRosterId = null;
+  };
+  document.getElementById('rosterList').onclick = function(event) {
+    const button = event.target.closest('button[data-action]');
+    if (!button) return;
+    const roster = rosters.find(item => item.id === button.dataset.id);
+    if (!roster) return;
+    if (button.dataset.action === 'edit') {
+      bukaFormRoster(roster);
+      return;
+    }
+    if (button.dataset.action === 'delete') {
+      if (Object.values(data).includes(roster.id)) {
+        document.getElementById('rosterNotice').textContent = 'Hapus jadwal roster ini dari kalender sebelum menghapus jenisnya.';
+        return;
+      }
+      const nextRosters = rosters.filter(item => item.id !== roster.id);
+      if (saveRosterConfig(nextRosters)) {
+        rosters = nextRosters;
+        renderRosterList();
+        renderKal();
+        updateDepan();
+        document.getElementById('rosterNotice').textContent = 'Roster dihapus.';
+      }
+    }
+  };
+  document.getElementById('rosterForm').onsubmit = function(event) {
+    event.preventDefault();
+    const name = document.getElementById('namaRoster').value.trim();
+    const start = document.getElementById('jamMulai').value;
+    const end = document.getElementById('jamSelesai').value;
+    const days = Array.from(document.querySelectorAll('#hariRoster input:checked'), input => Number(input.value));
+    const message = document.getElementById('formMessage');
+
+    if (!days.length) {
+      message.textContent = 'Pilih minimal satu hari aktif.';
+      return;
+    }
+    if (!!start !== !!end) {
+      message.textContent = 'Isi jam mulai dan selesai, atau kosongkan keduanya.';
+      return;
+    }
+    if (rosters.some(roster => roster.name.toLocaleLowerCase('id-ID') === name.toLocaleLowerCase('id-ID') && roster.id !== editingRosterId)) {
+      message.textContent = 'Nama roster tersebut sudah digunakan.';
+      return;
+    }
+
+    const id = editingRosterId || `custom_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const updatedRoster = {id, name, days, start, end};
+    const nextRosters = editingRosterId
+      ? rosters.map(roster => roster.id === editingRosterId ? updatedRoster : roster)
+      : [...rosters, updatedRoster];
+    if (!saveRosterConfig(nextRosters)) return;
+
+    rosters = nextRosters;
+    document.getElementById('rosterForm').hidden = true;
+    editingRosterId = null;
+    document.getElementById('rosterNotice').textContent = 'Roster tersimpan.';
+    renderRosterList();
+    renderKal();
+    updateDepan();
+  };
+  document.getElementById('modalRoster').onclick = function(event) {
+    if (event.target === this) tutupKelolaRoster();
   };
 
   updateDepan();
