@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
+  <title>Jadwal Roster</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0 }
+
+    :root {
+      --bg: linear-gradient(135deg, #090d16, #17153b, #2e1042);
+      --text: #fff;
+      --muted: #a5b4fc;
+      --card: rgba(255, 255, 255, .08);
+      --card-border: rgba(255, 255, 255, .18);
+      --modal: #1a1d36;
+      --control: rgba(255, 255, 255, .12);
+      --control-border: rgba(255, 255, 255, .25);
+      --accent: #818cf8;
+      --accent-bg: rgba(99, 102, 241, .22);
+      --weekend: rgba(236, 72, 153, .08);
+      --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+      --radius: 30px;
+      --shadow: 0 25px 50px rgba(0, 0, 0, .5);
+    }
+
+    body {
+      font-family: var(--font);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      overflow-x: hidden;
+      transition: background .35s, color .35s;
+    }
+
+    .decor { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden }
+    .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .65 }
+    .b1 { width: 380px; height: 380px; background: #4f46e5; top: 5%; left: 10% }
+    .b2 { width: 340px; height: 340px; background: #db2777; bottom: 5%; right: 10% }
+
+    .toolbar {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .theme-select {
+      height: 48px;
+      max-width: 210px;
+      border: 1px solid var(--control-border);
+      border-radius: 24px;
+      background: var(--control);
+      color: var(--text);
+      backdrop-filter: blur(12px);
+      padding: 0 38px 0 14px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .theme-select option { background: var(--modal); color: var(--text) }
+
+    .btn-set {
+      background: var(--control);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--control-border);
+      color: var(--text);
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      font-size: 22px;
+      cursor: pointer;
+      transition: .3s;
+    }
+    .btn-set:hover { background: var(--accent-bg); transform: rotate(20deg) }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      background: var(--card);
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 55px 40px;
+      max-width: 820px;
+      width: 100%;
+      text-align: center;
+      box-shadow: var(--shadow);
+      user-select: none;
+      transition: .35s;
+    }
+
+    .lbl {
+      font-size: 13px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 18px;
+      font-weight: 800;
+    }
+    .txt {
+      font-size: clamp(1.8rem, 4.5vw, 3.3rem);
+      font-weight: 800;
+      line-height: 1.25;
+      text-transform: uppercase;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, .3);
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 10, 20, .85);
+      backdrop-filter: blur(14px);
+      z-index: 20;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .modal.open { display: flex }
+    .mbox {
+      background: var(--modal);
+      border: 1px solid var(--card-border);
+      border-radius: 24px;
+      max-width: 860px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .mhead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .nav { display: flex; align-items: center; gap: 12px }
+    .bnav {
+      background: var(--control);
+      border: 1px solid var(--control-border);
+      color: var(--text);
+      padding: 6px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .bcls { background: none; border: none; color: var(--muted); font-size: 28px; cursor: pointer }
+    .chead, .cgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px }
+    .chead { text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px }
+    .cell {
+      background: var(--control);
+      border: 1px solid var(--control-border);
+      border-radius: 12px;
+      padding: 8px;
+      min-height: 74px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cell.empty { background: none; border: none }
+    .cell.wknd { background: var(--weekend); border-color: var(--control-border) }
+    .cell.bsk { border: 2px solid var(--accent); background: var(--accent-bg) }
+    .cdate { font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; margin-bottom: 6px }
+    .cell.wknd .cdate span:first-child { color: #f9a8d4 }
+    .bb { font-size: 9px; background: var(--accent); padding: 2px 5px; border-radius: 4px; color: #fff }
+    select {
+      width: 100%;
+      background: rgba(15, 23, 42, .78);
+      color: var(--text);
+      border: 1px solid var(--control-border);
+      border-radius: 6px;
+      padding: 5px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    select option { color: #172033 }
+    select.oc { border-color: #f43f5e; color: #be123c }
+    select.s1 { border-color: #38bdf8; color: #0369a1 }
+    select.s2 { border-color: #fbbf24; color: #92400e }
+    select.s3 { border-color: #a855f7; color: #7e22ce }
+    select.pkt { border-color: #fb923c; color: #c2410c }
+    select.off { border-color: #34d399; color: #047857 }
+    .mfoot { margin-top: 18px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted) }
+    .bdone { background: #10b981; color: #064e3b; font-weight: 800; border: none; padding: 10px 24px; border-radius: 12px; cursor: pointer; font-size: 14px }
+
+    body[data-theme="frutiger"] {
+      --bg: linear-gradient(135deg, #1687c9 0%, #69cbf1 45%, #dff8ff 72%, #72d26a 100%);
+      --text: #0b3b64;
+      --muted: #155d93;
+      --card: linear-gradient(145deg, rgba(255,255,255,.78), rgba(210,246,255,.48));
+      --card-border: rgba(255,255,255,.92);
+      --modal: rgba(218, 246, 255, .96);
+      --control: rgba(255,255,255,.7);
+      --control-border: rgba(74,168,214,.5);
+      --accent: #269ed9;
+      --accent-bg: rgba(77,188,231,.25);
+      --weekend: rgba(110,198,110,.18);
+      --font: "Trebuchet MS", "Segoe UI", sans-serif;
+      --radius: 24px;
+      --shadow: 0 18px 45px rgba(13,105,151,.35), inset 0 1px rgba(255,255,255,.9);
+    }
+    body[data-theme="frutiger"] .b1 { background: #fff; opacity: .7 }
+    body[data-theme="frutiger"] .b2 { background: #65cf62; opacity: .5 }
+
+    body[data-theme="dreamcore"] {
+      --bg: linear-gradient(135deg, #c9d7ff, #f7c8df, #fff6ca);
+      --text: #49396a;
+      --muted: #71579a;
+      --card: rgba(255,255,255,.58);
+      --card-border: rgba(255,255,255,.82);
+      --modal: rgba(241,235,255,.96);
+      --control: rgba(255,255,255,.55);
+      --control-border: rgba(142,126,184,.28);
+      --accent: #9d88ce;
+      --accent-bg: rgba(157,136,206,.18);
+      --weekend: rgba(242,171,199,.2);
+      --font: Georgia, "Times New Roman", serif;
+      --radius: 44px;
+      --shadow: 0 20px 60px rgba(123,102,158,.22);
+    }
+    body[data-theme="dreamcore"] .b1 { background: #fff; opacity: .8 }
+    body[data-theme="dreamcore"] .b2 { background: #dda2dc; opacity: .45 }
+
+    body[data-theme="retro"] {
+      --bg: linear-gradient(135deg, #44330d, #9a7040, #d4aa64);
+      --text: #fff4ca;
+      --muted: #f1d58e;
+      --card: rgba(72,48,20,.72);
+      --card-border: #d4b46f;
+      --modal: #5a4425;
+      --control: rgba(255,245,205,.08);
+      --control-border: #b89a5c;
+      --accent: #ca8a32;
+      --accent-bg: rgba(202,138,50,.24);
+      --weekend: rgba(220,170,92,.12);
+      --font: "Courier New", monospace;
+      --radius: 8px;
+      --shadow: 8px 8px 0 rgba(54,38,16,.45);
+    }
+    body[data-theme="retro"] .b1 { background: #ffcf70; opacity: .35 }
+    body[data-theme="retro"] .b2 { background: #a55d33; opacity: .35 }
+
+    body[data-theme="ps1"] {
+      --bg: radial-gradient(circle at 20% 20%, #4052a5 0 12%, transparent 13%), linear-gradient(135deg, #171a3d, #343c73);
+      --text: #e8e6df;
+      --muted: #c5c8df;
+      --card: rgba(38,42,82,.94);
+      --card-border: #8b92bc;
+      --modal: #25294f;
+      --control: rgba(17,20,49,.55);
+      --control-border: #777fab;
+      --accent: #7f86bd;
+      --accent-bg: rgba(127,134,189,.22);
+      --weekend: rgba(191,112,148,.12);
+      --font: "Courier New", monospace;
+      --radius: 4px;
+      --shadow: 10px 10px 0 rgba(8,9,26,.6);
+    }
+    body[data-theme="ps1"] .blob { filter: none; opacity: .25 }
+    body[data-theme="ps1"] .b1 { background: #b4b8d8 }
+    body[data-theme="ps1"] .b2 { background: #8d70a1 }
+
+    body[data-theme="xp"] {
+      --bg: linear-gradient(135deg, #5b9bd5 0%, #83c4ef 55%, #cbe5f7 100%);
+      --text: #fff;
+      --muted: #dcefff;
+      --card: rgba(16,86,174,.72);
+      --card-border: #d5eaff;
+      --modal: #ece9d8;
+      --control: rgba(255,255,255,.25);
+      --control-border: #dceeff;
+      --accent: #316ac5;
+      --accent-bg: rgba(49,106,197,.28);
+      --weekend: rgba(255,255,255,.12);
+      --font: "Tahoma", "MS Sans Serif", sans-serif;
+      --radius: 8px;
+      --shadow: 0 8px 18px rgba(40,79,125,.45);
+    }
+    body[data-theme="xp"] .mbox { color: #111; border: 2px solid #0a246a; }
+    body[data-theme="xp"] .mbox .bnav,
+    body[data-theme="xp"] .mbox .bcls { color: #111 }
+    body[data-theme="xp"] .b1 { background: #fff; opacity: .32 }
+    body[data-theme="xp"] .b2 { background: #65b83a; opacity: .38 }
+
+    body[data-theme="synthwave"] {
+      --bg: linear-gradient(135deg, #09051f 0%, #36105f 48%, #f05bcb 100%);
+      --text: #fff2ff;
+      --muted: #ff9eeb;
+      --card: rgba(18,8,49,.68);
+      --card-border: rgba(255,103,227,.55);
+      --modal: #17102f;
+      --control: rgba(255,255,255,.08);
+      --control-border: rgba(255,137,231,.35);
+      --accent: #ff55c7;
+      --accent-bg: rgba(255,85,199,.18);
+      --weekend: rgba(49,185,255,.10);
+      --font: "Arial Black", "Trebuchet MS", sans-serif;
+      --radius: 12px;
+      --shadow: 0 0 34px rgba(255,65,191,.28);
+    }
+    body[data-theme="synthwave"] .b1 { background: #8a2be2 }
+    body[data-theme="synthwave"] .b2 { background: #ff5cad }
+
+    body[data-theme="deepsea"] {
+      --bg: radial-gradient(circle at 70% 15%, rgba(39,194,210,.28), transparent 22%), linear-gradient(135deg, #03192d 0%, #06394d 48%, #087d75 100%);
+      --text: #dffcff;
+      --muted: #78dce3;
+      --card: linear-gradient(145deg, rgba(7,57,76,.82), rgba(10,118,121,.45));
+      --card-border: rgba(128,230,226,.38);
+      --modal: #083746;
+      --control: rgba(107,223,220,.08);
+      --control-border: rgba(128,230,226,.32);
+      --accent: #26bdb8;
+      --accent-bg: rgba(38,189,184,.18);
+      --weekend: rgba(44,112,174,.16);
+      --font: "Trebuchet MS", "Segoe UI", sans-serif;
+      --radius: 22px;
+      --shadow: 0 22px 60px rgba(0,20,34,.58);
+    }
+    body[data-theme="deepsea"] .b1 { background: #24b7b2 }
+    body[data-theme="deepsea"] .b2 { background: #1e6ba8 }
+
+    @media (max-width: 650px) {
+      .toolbar { top: 12px; right: 12px }
+      .theme-select { max-width: 155px; height: 42px; font-size: 12px }
+      .btn-set { width: 42px; height: 42px }
+      .card { padding: 45px 20px }
+      .chead, .cell.empty { display: none }
+      .cgrid { grid-template-columns: repeat(2, 1fr) }
+    }
+  </style>
+</head>
+<body data-theme="frutiger">
+  <div class="decor" aria-hidden="true">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+  </div>
+
+  <div class="toolbar">
+    <label for="themeSelect" hidden>Pilih tema</label>
+    <select class="theme-select" id="themeSelect" title="Pilih tema">
+      <option value="frutiger">Frutiger Aero</option>
+      <option value="dreamcore">Dreamcore</option>
+      <option value="retro">Retro</option>
+      <option value="ps1">PS1 Retro</option>
+      <option value="xp">Windows XP</option>
+      <option value="synthwave">Synthwave Rokucity</option>
+      <option value="deepsea">Frutiger Deepsea</option>
+    </select>
+    <button class="btn-set" id="tombolSetting" title="Setting Roster" aria-label="Buka pengaturan roster">⚙️</button>
+  </div>
+
+  <main class="card">
+    <div class="lbl" id="lblBesok">JADWAL BESOK</div>
+    <div class="txt" id="txtUtama">JADWAL BESOK BELUM DIATUR</div>
+  </main>
+
+  <div class="modal" id="modalSet" role="dialog" aria-modal="true" aria-labelledby="judulBln">
+    <div class="mbox">
+      <div class="mhead">
+        <div class="nav">
+          <button class="bnav" id="prevBln" aria-label="Bulan sebelumnya">&lt;</button>
+          <h3 id="judulBln">Bulan</h3>
+          <button class="bnav" id="nextBln" aria-label="Bulan berikutnya">&gt;</button>
+        </div>
+        <button class="bcls" id="tutupSet" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="chead">
+        <div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div>
+        <div style="color:#f9a8d4">Sab</div><div style="color:#f9a8d4">Min</div>
+      </div>
+      <div class="cgrid" id="gridKal"></div>
+      <div class="mfoot">
+        <span>Otomatis tersimpan</span>
+        <button class="bdone" id="selesaiSet">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY = "roster_kal_v3";
+    const THEME_KEY = "roster_theme";
+    let data = {};
+    try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+
+    const teksMap = {
+      OC: "MASUK PAGI JAM 7 SAMPAI 7 MALAM",
+      S1: "BESOK MASUK SHIFT 1 JAM 7 PAGI SAMPAI 3 SORE",
+      S2: "BESOK MASUK SHIFT 2 JAM 3 SORE SAMPAI 11 MALAM",
+      S3: "BESOK MASUK SHIFT 3 JAM 11 MALAM SAMPAI 7 PAGI",
+      PKT: "BESOK MASUK PIKET JAM 7 PAGI SAMPAI 7 MALAM",
+      OFF: "BESOK LIBUR / OFF"
+    };
+
+    const blnNama = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+    const hariNama = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+
+    const besok = new Date();
+    besok.setDate(besok.getDate() + 1);
+    let blnView = besok.getMonth();
+    let thnView = besok.getFullYear();
+
+    function fmtKey(y, m, d) {
+      return y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+    }
+
+    function updateDepan() {
+      const k = fmtKey(besok.getFullYear(), besok.getMonth(), besok.getDate());
+      document.getElementById("lblBesok").textContent =
+        `JADWAL BESOK (${hariNama[besok.getDay()]}, ${besok.getDate()} ${blnNama[besok.getMonth()]} ${besok.getFullYear()})`;
+      const r = data[k];
+      document.getElementById("txtUtama").textContent =
+        r && teksMap[r] ? teksMap[r] : "JADWAL BESOK BELUM DIATUR (KLIK ⚙️)";
+    }
+
+    function renderKal() {
+      document.getElementById("judulBln").textContent = blnNama[blnView] + " " + thnView;
+      const grid = document.getElementById("gridKal");
+      grid.innerHTML = "";
+
+      const firstDay = new Date(thnView, blnView, 1).getDay();
+      const offset = firstDay === 0 ? 6 : firstDay - 1;
+      const totalDays = new Date(thnView, blnView + 1, 0).getDate();
+      const kBesok = fmtKey(besok.getFullYear(), besok.getMonth(), besok.getDate());
+
+      for (let i = 0; i < offset; i++) {
+        const empty = document.createElement("div");
+        empty.className = "cell empty";
+        grid.appendChild(empty);
+      }
+
+      for (let d = 1; d <= totalDays; d++) {
+        const k = fmtKey(thnView, blnView, d);
+        const dayOfWeek = new Date(thnView, blnView, d).getDay();
+        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+        const isBesok = k === kBesok;
+        const val = data[k] || "";
+
+        const cell = document.createElement("div");
+        cell.className = "cell" + (isWeekend ? " wknd" : "") + (isBesok ? " bsk" : "");
+        cell.innerHTML = `<div class="cdate"><span>${d}</span>${isBesok ? '<span class="bb">Besok</span>' : ""}</div>`;
+
+        const sel = document.createElement("select");
+        sel.className = val.toLowerCase();
+        sel.innerHTML = isWeekend
+          ? '<option value="">-- Pilih --</option><option value="PKT">Piket (07-19)</option><option value="OFF">Libur / Off</option>'
+          : '<option value="">-- Pilih --</option><option value="OC">OC (07-19)</option><option value="S1">Shift 1 (07-15)</option><option value="S2">Shift 2 (15-23)</option><option value="S3">Shift 3 (23-07)</option><option value="OFF">Libur / Off</option>';
+        sel.value = val;
+
+        sel.onchange = function () {
+          if (sel.value) data[k] = sel.value;
+          else delete data[k];
+          sel.className = sel.value.toLowerCase();
+          try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+          updateDepan();
+        };
+
+        cell.appendChild(sel);
+        grid.appendChild(cell);
+      }
+    }
+
+    function applyTheme(theme) {
+      document.body.dataset.theme = theme;
+      document.getElementById("themeSelect").value = theme;
+      try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    }
+
+    const savedTheme = (() => {
+      try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; }
+    })();
+    applyTheme(savedTheme || "frutiger");
+
+    document.getElementById("themeSelect").onchange = function () {
+      applyTheme(this.value);
+    };
+    document.getElementById("tombolSetting").onclick = function () {
+      document.getElementById("modalSet").classList.add("open");
+      renderKal();
+    };
+    document.getElementById("tutupSet").onclick = function () {
+      document.getElementById("modalSet").classList.remove("open");
+    };
+    document.getElementById("selesaiSet").onclick = function () {
+      document.getElementById("modalSet").classList.remove("open");
+    };
+    document.getElementById("modalSet").onclick = function (event) {
+      if (event.target === this) this.classList.remove("open");
+    };
+    document.getElementById("prevBln").onclick = function () {
+      blnView--;
+      if (blnView < 0) { blnView = 11; thnView--; }
+      renderKal();
+    };
+    document.getElementById("nextBln").onclick = function () {
+      blnView++;
+      if (blnView > 11) { blnView = 0; thnView++; }
+      renderKal();
+    };
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") document.getElementById("modalSet").classList.remove("open");
+    });
+
+    updateDepan();
+  </script>
+</body>
+</html>
